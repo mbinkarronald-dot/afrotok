@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AfroTok</title>
+<style>
+body { background: black; color: white; font-family: Arial; margin: 0; padding: 0; }
+.box { max-width: 400px; margin: 0px auto; background: #111; padding: 20px; border-radius: 15px; }
+input { width: 100%; padding: 12px; margin: 8px 0; border-radius: 8px; border: none; box-sizing: border-box; }
+button { width: 100%; padding: 14px 20px; background: #fe2c55; color: white; border: none; border-radius: 50px; font-weight: bold; cursor: pointer; margin-top: 5px; }
+.feed-card { background: #1a1a1a; border-radius: 15px; padding: 12px; margin-bottom: 15px; }
+video { width: 100%; height: 520px; object-fit: cover; border-radius: 12px; background: black; }
+.like-btn { background: #222; margin-top: 8px; }
+.hidden { display: none; }
+.top { display: flex; justify-content: space-between; align-items: center; }
+</style>
+</head>
+<body>
+
+<!-- LOGIN / SIGNUP -->
+<div id="authBox" class="box">
+  <h1 style="text-align:center;">AfroTok 🇨🇲</h1>
+  <p id="msg" style="text-align:center; color:#fe2c55;"></p>
+  <div id="signupForm">
+    <h3>Create Account</h3>
+    <input id="su_user" placeholder="Username">
+    <input id="su_pass" type="password" placeholder="Password">
+    <button onclick="signup()">Create Account</button>
+    <p style="text-align:center;">Have account? <a href="#" onclick="showLogin()" style="color:#fe2c55;">Sign In</a></p>
+  </div>
+  <div id="signinForm" class="hidden">
+    <h3>Sign In</h3>
+    <input id="si_user" placeholder="Username">
+    <input id="si_pass" type="password" placeholder="Password">
+    <button onclick="login()">Sign In</button>
+    <p style="text-align:center;">No account? <a href="#" onclick="showSignup()" style="color:#fe2c55;">Create</a></p>
+  </div>
+</div>
+
+<!-- FEED -->
+ 
+<div id="feedBox" class="box hidden">
+  <div class="top">
+    <h2>AfroTok 🔥</h2>
+    <button onclick="logout()" style="width:auto; padding:8px 15px;">Logout</button>
+  </div>
+  <p>Welcome, <b id="welcomeUser"></b>!</p>
+  <div id="profile" style="background:#222; color:white; padding:15px; border-radius:10px; margin-bottom:15px; text-align:center;">
+  <h2>👤 @AfroTok_User</h2>
+  <p>🔥 0 Followers | 0 Following | <span id="myVideoCount">0</span> Videos</p>
+  <button onclick="showMyVideos()">🎬 My Videos</button>
+  <button onclick="loadFeed()">🏠 Home Feed</button>
+</div>
+    <div style="background:#222; padding:12px; border-radius:12px; margin-bottom:15px;">
+    <h3 style="margin:0;">+ Upload Video</h3>
+    <input id="up_title" placeholder="Video title - e.g. My Bafoussam Dance">
+    <input id="up_url" placeholder="Paste video link here">
+    <input type="file" id="videoFile" accept="video/*" style="margin-top:10px;">
+    <button onclick="uploadVideo()">Post Video</button>
+  </div>
+  <div id="feed"></div>
+ 
+
+<script>
+let currentUser = "";
+function showLogin(){ document.getElementById('signupForm').classList.add('hidden'); document.getElementById('signinForm').classList.remove('hidden'); }
+function showSignup(){ document.getElementById('signinForm').classList.add('hidden'); document.getElementById('signupForm').classList.remove('hidden'); }
+async function signup(){
+  let u = document.getElementById('su_user').value;
+  let p = document.getElementById('su_pass').value;
+  let r = await fetch('/api/register', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({username:u, password:p})});
+  let d = await r.json();
+  document.getElementById('msg').innerText = d.message;
+  if(d.success) showLogin();
+}
+async function login(){
+  let u = document.getElementById('si_user').value;
+  let p = document.getElementById('si_pass').value;
+  let r = await fetch('/api/login', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({username:u, password:p})});
+  let d = await r.json();
+  document.getElementById('msg').innerText = d.message;
+  if(d.success){
+    currentUser = u;
+    document.getElementById('authBox').classList.add('hidden');
+    document.getElementById('feedBox').classList.remove('hidden');
+    document.getElementById('welcomeUser').innerText = u;
+    let profName = document.querySelector('#profile h2');
+    if(profName) profName.innerText = '👤 @' + currentUser;
+    loadFeed();
+  }
+}
+function logout(){
+  document.getElementById('feedBox').classList.add('hidden');
+  document.getElementById('authBox').classList.remove('hidden');
+}
+async function loadFeed(filterUser = null){
+  let r = await fetch('/api/videos');
+  let vids = await r.json();
+  if(filterUser){
+    vids = vids.filter(v => v.username === filterUser);
+  }
+  let html = "";
+  vids.forEach(v => {
+    html += `<div class="feed-card">
+      <b>@${v.username}</b> - ${v.title}
+      <video src="${v.video_url}" controls autoplay muted loop playsinline></video>
+      <button onclick="likeVideo('${v.id}'); this.style.background='red'; this.innerText='❤️ Liked!'">❤️ Like (${v.likes})</button>
+      <button onclick="followUser('${v.username}')">+ Follow ${v.username}</button>
+      <button onclick="shareVideo('$(v.id)')">share</button>   
+      <input id="comment-${v.id}" placeholder="Add a comment..." style="width:70%; padding:10px; border-radius:20px; border:none; margin-top:8px;">
+      <button onclick="addComment('${v.id}')">Post</button>
+      <p>💬 ${v.comments.join(' | ')}</p>
+    </div>`;
+  });
+  document.getElementById('feed').innerHTML = html;
+}
+async function uploadVideo(){
+  let title = document.getElementById('up_title').value;
+  let url = document.getElementById('up_url').value;
+  let file = document.getElementById('videoFile').files[0];
+  if (file) { url = URL.createObjectURL(file); }
+  let r = await fetch('/api/upload', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({username: currentUser, title: title, video_url: url})});
+  let d = await r.json();
+  alert(d.message);
+  if(d.success){
+    document.getElementById('up_title').value = "";
+    document.getElementById('up_url').value = "";
+    loadFeed();
+  }
+}
+function followUser(username){
+  alert('You followed ' + username + ' ✅')
+}
+function shareVideo(id){
+  alert('Share link copied for video:' + id);
+}
+async function likeVideo(id, btn){
+  let r = await fetch('/api/like', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({id:id})});
+  let d = await r.json();
+  if(d.success) btn.innerText = `❤️ Like (${d.likes})`;
+}
+function addComment(id) {
+  let box = document.getElementById('comment-' + id);
+  if (!box.value) return;
+  alert('Comment posted: ' + box.value);
+  box.value = '';
+}
+</script>
+</body>
+</html>
